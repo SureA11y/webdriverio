@@ -35,11 +35,31 @@ class FrameElementAt {
   }
 }
 
+// The engine sent once per document and kept there between scans
+// (binding-base 1.9 and later); with every scan otherwise.
+const engineDelivery =
+  typeof bindingBase.createEngineDelivery === 'function' ? bindingBase.createEngineDelivery(runa11yCoreInPage) : null;
+
 // core's runa11yCoreInPage, wrapped so an engine error (INVALID_RUN_ONLY,
 // INVALID_CONTEXT_SELECTOR) keeps its `code` across browser.execute(),
-// which carries only an error's message. Self-contained, so WebdriverIO
-// serializes it exactly as it serialized runa11yCoreInPage.
-const inPageScan = createInPageScan(runa11yCoreInPage);
+// which carries only an error's message; built on first use, as it takes
+// the 5.6 MB engine source through new Function().
+let inPageScan = null;
+
+// One scan in the browser's current frame. The engine travels as an
+// argument, which WebDriver sends faster than a function's source.
+function scanInCurrentFrame(browser, pageUrl, contextSelector, engineOptions, runOnly) {
+  if (engineDelivery) {
+    return bindingBase.scanWithCachedEngine(
+      (fn, arg) => browser.execute(fn, arg),
+      engineDelivery,
+      { pageUrl, contextSelector, engineOptions, runOnly },
+      { sendEngineAs: 'data' }
+    );
+  }
+  if (!inPageScan) inPageScan = createInPageScan(runa11yCoreInPage);
+  return browser.execute(inPageScan, pageUrl, contextSelector, engineOptions, runOnly);
+}
 
 /**
  * WebdriverIO binding for surea11y -- scans a real, already-rendered page.
@@ -328,7 +348,7 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
           ? await this._styleSheetEngineOptions(null, frameOptions)
           : frameOptions;
       const result = rethrowEngineError(
-        await this._browser.execute(inPageScan, frameUrl, scope, scanOptions, runOnly)
+        await scanInCurrentFrame(this._browser, frameUrl, scope, scanOptions, runOnly)
       );
       this._warnScanGaps(result, '@surea11y/webdriverio');
       // Element references first: they are resolved in the current frame,
