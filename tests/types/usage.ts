@@ -48,6 +48,7 @@ async function single(): Promise<void> {
 
   const result = (await new A11yCoreBuilder({ browser })
     .include('main')
+    .failGate()
     .withWcag('2.2', 'AA')
     .withBestPractices()
     .includeMode('or')
