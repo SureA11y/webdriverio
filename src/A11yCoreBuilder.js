@@ -340,10 +340,6 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
     // inPageScan takes the same four arguments as runa11yCoreInPage; an
     // engine error comes back as a plain object, which rethrowEngineError()
     // throws again here as an EngineError with its `code`.
-    // The script that registers withPacks()'s packs in a frame, which the
-    // scan names in engineOptions.packs; null without packs. execute() runs
-    // a string as a function body, so the script runs as written.
-    const packScript = this._packScript();
     // `path` is the frame being scanned, as _scanChildFrames addresses it
     // ([] for the top-level page); the screenshots step needs it to reach
     // the frame again, and its parents.
@@ -351,7 +347,9 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
       // url() names the top page only; a frame is named by its own address.
       const isTop = !Array.isArray(path) || path.length === 0;
       const frameUrl = (isTop && this._url) || (await this._browser.execute(() => document.location.href));
-      if (packScript) await this._browser.execute(packScript);
+      // withPacks()'s packs, sent only to a document that hasn't run them;
+      // a string runs as a function body, so the script runs as written.
+      await this._registerPacks((fn, arg) => this._browser.execute(fn, arg), (script) => this._browser.execute(script));
       // The text of the style sheets the frame can't read, fetched from Node
       // (binding-base 1.6.0 and core 1.14.0; nothing with older ones), in the frame
       // the browser is in.
