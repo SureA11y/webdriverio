@@ -222,6 +222,11 @@ const results = await new A11yCoreBuilder({ browser }).failGate().reportOnly(['f
 
 Rules named with `.withRules()` still run, and the rules a pack (`.withPacks()`) or a custom rule changes are kept. Use it only for such a gate: the criteria the left-out rules check read as not evaluated in `rulesResults`, and their `cantTell` findings are gone. It needs `@surea11y/core` 1.19 and `@surea11y/binding-base` 1.9 or later; with older ones, or a pack named only by string in `.options({ packs })`, the scan runs every rule.
 
+
+### What a scan leaves in the page
+
+To send `@surea11y/core`'s engine only once per document (with `@surea11y/binding-base` 1.9), a scanned page keeps it in a non-enumerable global, `__surea11yEngine`, and the cross-origin style sheets the binding fetched for it in `__surea11yStyleSheets`. They are left out of `Object.keys(window)` and `for...in`, so the page's own code doesn't see them, but a test that checks a page's globals by name will. A navigation starts a new document without them.
+
 ### Getting a live element, not just a selector string
 
 By default each occurrence carries a CSS selector + HTML snippet, not a live reference to the element. Opt in to a real `WebdriverIO.Element` with `.elementRef(true)`:
@@ -653,7 +658,7 @@ This binding's builder API is deliberately the same shape as [`@surea11y/playwri
 
 Where it genuinely diverges is WebdriverIO's driver model, and those differences are real, not cosmetic:
 
-- **`analyze()`'s injection call** is variadic like Puppeteer's (`browser.execute(inPageScan, url, ctx, opts, runOnly)`, where `inPageScan` is `@surea11y/core`'s `runa11yCoreInPage` wrapped by `@surea11y/binding-base` so an engine error keeps its `code`) — no single-arg wrapper the Playwright binding needs.
+- **`analyze()`'s injection call**: with `@surea11y/binding-base` 1.9, `browser.execute()` sends a document that already holds the engine only the scan's arguments, and gives the engine once to a document that doesn't, as an argument (WebDriver sends that faster than a function's source), as `@surea11y/core` 1.19's in-page build when it's installed; an engine error keeps its `code`. With binding-base 1.8 the engine travels with every scan, as `runa11yCoreInPage` wrapped by `createInPageScan()`. `execute` is variadic like Puppeteer's, with no single-argument wrapper.
 - **`.frames(true)`** can't iterate a `page.frames()` array (there isn't one) — it drives WebdriverIO's stateful `switchFrame()` context model instead, recursing to reach nested frames. See above.
 - **`.elementRef(true)`** attaches `occurrence.element` (a `WebdriverIO.Element`), not `occurrence.elementHandle`, with the sub-frame-context caveat described above.
 - **Protocol:** classic WebDriver is strongly preferred over WebdriverIO v9's default BiDi for this execute()-heavy workload (see above).
