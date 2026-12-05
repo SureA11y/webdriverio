@@ -60,13 +60,13 @@ let inPageScan = null;
 
 // One scan in the browser's current frame. The engine travels as an
 // argument, which WebDriver sends faster than a function's source.
-function scanInCurrentFrame(browser, pageUrl, contextSelector, engineOptions, runOnly) {
+function scanInCurrentFrame(browser, pageUrl, contextSelector, engineOptions, runOnly, holdStyleSheets) {
   if (engineDelivery) {
     return bindingBase.scanWithCachedEngine(
       (fn, arg) => browser.execute(fn, arg),
       engineDelivery,
       { pageUrl, contextSelector, engineOptions, runOnly },
-      { sendEngineAs: 'data' }
+      { sendEngineAs: 'data', holdStyleSheets }
     );
   }
   if (!inPageScan) inPageScan = createInPageScan(runa11yCoreInPage);
@@ -355,12 +355,15 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
       // The text of the style sheets the frame can't read, fetched from Node
       // (binding-base 1.6.0 and core 1.14.0; nothing with older ones), in the frame
       // the browser is in.
+      // With the engine kept in the page, the sheets' texts are kept there too:
+      // a later scan of the document fetches and sends only new ones.
+      const holdStyleSheets = !!engineDelivery && this._fetchStyleSheets !== false;
       const scanOptions =
         typeof this._styleSheetEngineOptions === 'function'
-          ? await this._styleSheetEngineOptions(null, frameOptions)
+          ? await this._styleSheetEngineOptions(null, frameOptions, { heldInPage: holdStyleSheets })
           : frameOptions;
       const result = rethrowEngineError(
-        await scanInCurrentFrame(this._browser, frameUrl, scope, scanOptions, runOnly)
+        await scanInCurrentFrame(this._browser, frameUrl, scope, scanOptions, runOnly, holdStyleSheets)
       );
       this._warnScanGaps(result, '@surea11y/webdriverio');
       // Element references first: they are resolved in the current frame,
