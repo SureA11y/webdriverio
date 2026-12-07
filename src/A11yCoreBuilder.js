@@ -362,12 +362,23 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
       // With the engine kept in the page, the sheets' texts are kept there too:
       // a later scan of the document fetches and sends only new ones.
       const holdStyleSheets = !!engineDelivery && this._fetchStyleSheets !== false;
+      // A binding-base with _scanWithStyleSheets() checks the sheets in the
+      // scan's own call: one round trip fewer when none is to be fetched.
+      const merged = !!engineDelivery && typeof this._scanWithStyleSheets === 'function';
       const scanOptions =
-        typeof this._styleSheetEngineOptions === 'function'
+        !merged && typeof this._styleSheetEngineOptions === 'function'
           ? await this._styleSheetEngineOptions(null, frameOptions, { heldInPage: holdStyleSheets })
           : frameOptions;
       const result = rethrowEngineError(
-        await scanInCurrentFrame(this._browser, frameUrl, scope, scanOptions, runOnly, holdStyleSheets)
+        merged
+          ? await this._scanWithStyleSheets(
+            null,
+            (fn, arg) => this._browser.execute(fn, arg),
+            engineDelivery,
+            { pageUrl: frameUrl, contextSelector: scope, engineOptions: scanOptions, runOnly },
+            { sendEngineAs: 'data', holdStyleSheets }
+          )
+          : await scanInCurrentFrame(this._browser, frameUrl, scope, scanOptions, runOnly, holdStyleSheets)
       );
       this._warnScanGaps(result, '@surea11y/webdriverio');
       // Element references first: they are resolved in the current frame,
