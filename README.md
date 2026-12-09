@@ -8,9 +8,9 @@ A WebdriverIO binding for [`@surea11y/core`](https://github.com/SureA11y/core) â
 npm install @surea11y/core @surea11y/webdriverio webdriverio
 ```
 
-`@surea11y/core` 1.18.0 or later, the engine, comes with the binding as a regular dependency, so a project that doesn't list it still works. List it in your own `package.json` too, as the line above does: your project and the binding then share one copy, so whatever you do with core directly, writing a SARIF log or an HTML report (`@surea11y/core/sarif`, `/report`), reading the rule catalogue or keeping a baseline, reads results with the same core that produced them. When your core can't match the binding's range, as with a linked checkout (`file:../core`) or a fork, add `"overrides": { "@surea11y/core": "$@surea11y/core" }` beside it.
+`@surea11y/core` 1.18.0 or later, the engine, is a peer dependency: list it in your own `package.json`, as the line above does. The binding scans with the core your project installs, the same copy that writes a SARIF log or an HTML report (`@surea11y/core/sarif`, `/report`), reads the rule catalogue or keeps a baseline, so whatever you do with core directly reads results with the core that produced them. npm and pnpm install it if you leave it out; Yarn only warns, and the binding then can't load it. A linked checkout (`file:../core`) or a fork is used as installed, with no `overrides` entry.
 
-**Coming in 2.0:** core becomes a peer dependency, so the binding will no longer install it for you, and the `overrides` entry is no longer needed. Add `@surea11y/core` to your `package.json` now and 2.0 needs no change.
+**Upgrading from 1.x:** 1.x brought its own core as a regular dependency, and a package manager could keep that copy at an older version than your project's and scan with it. If your `package.json` already lists `@surea11y/core`, as the install line has always said, 2.0 needs no change; an `overrides` entry for core can go.
 
 `webdriverio` v9 auto-manages a local `chromedriver` for you the first time it launches Chrome (no separate Selenium server, and no extra browser-download step needed) â€” so a fresh `npm install` is enough for `npm test` to launch a real headless Chrome on its own.
 
