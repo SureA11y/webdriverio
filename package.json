@@ -1,6 +1,6 @@
 {
   "name": "@surea11y/webdriverio",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Accessibility (a11y, WCAG) checks for WebdriverIO tests: scan the live page with new A11yCoreBuilder({ browser }).analyze() and get only proven violations, with findings that need human review listed separately.",
   "keywords": [
     "accessibility",
@@ -59,7 +59,7 @@
     "@wdio/local-runner": "^9.32.0",
     "@wdio/mocha-framework": "^9.32.0",
     "@wdio/spec-reporter": "^9.32.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "webdriverio": "^9.32.0"
   },
   "scripts": {

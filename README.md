@@ -285,19 +285,20 @@ The pictures are cut out of WebDriver's screenshot of the viewport (`browser.tak
 
 A `cantTell` is a question for a person: the engine couldn't prove the answer from the page. With `@surea11y/core` 1.14, a question says more:
 
-- **Which way it leans.** Where the page's evidence points one way, the occurrence has a `lean`: `toward` (`'fail'` or `'pass'`), `why`, and sometimes a `caution` saying what could make it wrong. A skipped heading level leans fail; `aria-checked` on a native checkbox leans pass. A lean counted against the W3C ACT test cases on five cases or more also says how often it was right (`measured`). The outcome stays `cantTell` either way. See core's [`LEANS.md`](https://github.com/SureA11y/core/blob/main/docs/LEANS.md).
+- **Which way it leans.** Where the page's evidence points one way, the occurrence has a `lean`: `toward` (`'fail'` or `'pass'`), `why`, and sometimes a `caution` saying what could make it wrong. A heading that only says "Heading" leans fail; `aria-checked` on a native checkbox leans pass. A lean counted against the W3C ACT test cases on five cases or more also says how often it was right (`measured`). The outcome stays `cantTell` either way. See core's [`LEANS.md`](https://github.com/SureA11y/core/blob/main/docs/LEANS.md).
 - **How to check it.** Each question of a core rule carries `howToCheck`: `steps` starting from the element it names, and what a person sees if it passes (`passWhen`) or fails (`failWhen`), in the scan's locale. The engine in the page leaves them out; `analyze()` adds them in Node, with the steps of your packs' rules too.
 
 `formatFailures()` shows both: each question says beside its severity whether it likely fails, likely passes or needs review, then why, the caution, and with `{ howToCheck: true }` the steps:
 
 ```
-2) heading-order (moderate, likely fails): This level-3 heading "Shipping" follows the level-1 heading "Products", skipping a level.
-   at html > body > main > h3
-   Go down one level at a time, so an <h2> is followed by an <h3> rather than an <h4>, and the outline of the page stays easy to follow.
-   Severity moderate: A screen reader user moving by headings may think a section is missing or misread how the sections nest, though the content can still be read.
-   Why it likely fails: The heading skips a level after the one before it.
+2) heading-quality (moderate, likely fails): This heading's accessible name ("Heading") is a placeholder rather than a description of the content it introduces.
+   at html > body > main > h2
+   Rewrite the heading so it names the topic or purpose of the content that follows it.
+   Severity moderate: Screen reader users moving by headings can't tell what the section holds from its heading, and must read into it to find out.
+   Why it likely fails: The heading is text a template leaves in place, which describes no content.
+   Caution: A design-system or documentation page can show such a heading as a sample.
    How to check:
-     1. Find the heading the report names and note its level and the previous heading's level (from the report or the Accessibility pane).
+     1. Find the heading the report names and read its text.
      ...
 ```
 
@@ -592,6 +593,15 @@ An element inside a shadow tree is different: its `selector` holds only inside i
 ## TypeScript
 
 `src/A11yCoreBuilder.d.ts` (re-exported from `src/index.d.ts`, wired up via `package.json`'s `types` field) ships types for the whole builder API plus `@surea11y/core`'s native result shapes (`A11yCoreResult`, `CheckResult`, `Occurrence`, `CompositeResult`, etc.). The result shapes are built on the types `@surea11y/core` ships itself, so fields such as `engine.version`, `engine.environment`, `contextMatch`, `skippedCustomRules`, `margin` and `shadowHostSelectors` follow the engine; this package adds `occurrence.element` and the `.frames(true)` shape. `EngineError`, `EngineErrorCode`, `ScanGap` and `ScanNote` come from `@surea11y/binding-base`, and so do the types of `withWcag()` and `wcagLevel()` (`WcagVersion`, `WcagLevelInput`), `plannedChecks()`/`plannedCriteria()` (`PlannedCheck`, `PlannedCriterion`), `withPacks()`, which takes a pack made with `definePack` (`PackLike`), and `.screenshots()` (`ScreenshotOptions`, and `OccurrenceScreenshot` for an occurrence's `screenshot`). The static `installInternalsHook()`, `installListenerHook()` and `installLiveRegionHook()` (each resolving to `'bidi' | 'cdp'`), the static `announcements()`, resolving to `LocatedAnnouncement[] | null`, and `getScanNotes()` are typed too, and `formatFailures()` takes the review groups (`ReviewGroup`), `howToCheck` and `failOnSeverity`; `LocatedAnnouncement` and `ReviewGroup` come from `@surea11y/binding-base`. `getGatingFailures()`, `SEVERITIES`, `.conditions()` (`ScanCondition`) and a merged result's `conditionRuns` and `occurrence.conditions` are typed as well. Code that handles every `ScanGap` kind it knows and treats the rest in an `else` branch needs a branch for `'pack-skipped'`, which carries `pack` rather than `selectors`, for `'profile-not-run'` (`@surea11y/binding-base` 1.7.0 and later), which carries `profile`, and for `'scan-incomplete'` (`@surea11y/binding-base` 1.8.0 and later), which carries `incomplete`. `analyze()` is typed `Promise<A11yCoreResult | A11yCoreMultiFrameResult>` — narrow on `'topFrame' in results` (or cast, if you already know which mode you called) to get the specific shape back, since a fluent builder can't statically track that `.frames(true)` was called earlier in the chain. `occurrence.element` is typed `WebdriverIO.Element | null`. `webdriverio` is a `peerDependencies` entry (not just `devDependencies`) since the class's `browser` argument and `Occurrence#element` both come from its global `WebdriverIO` type namespace — consumers need their own `webdriverio` install for the types to resolve, same as they already do to construct a `browser` in the first place.
+
+## What changes with `@surea11y/core` 1.21
+
+With `@surea11y/core` 1.21.0, what a scan through this binding shows differently from 1.20 (core's [`CHANGELOG.md`](https://github.com/SureA11y/core/blob/main/CHANGELOG.md) has the full list):
+
+- **Best practices are optional.** A scan that selects no rules no longer runs the rules that map to no WCAG criterion, such as `region`, `heading-order` and `empty-heading`. To run them, call `.withBestPractices()`: on its own it runs only those, and beside `.withWcag()` it adds them to the target.
+- **18 best-practice rules now fail** what they used to ask about, such as a skipped heading level or a page with no main landmark. If you run the best practices and gate on failures, expect new ones.
+- **A new question.** `link-line-contrast` (1.4.11) asks about a link that only a faint underline or border sets apart from the text around it.
+- **Text on a simple gradient is measured**, so some contrast questions become passes or failures.
 
 ## What changes with `@surea11y/core` 1.16 to 1.18
 
