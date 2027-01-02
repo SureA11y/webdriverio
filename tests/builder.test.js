@@ -5,23 +5,6 @@ const assert = require('node:assert');
 const { remote } = require('webdriverio');
 const { A11yCoreBuilder, EngineError, getScanGaps, formatFailures } = require('../src/index.js');
 
-// How .frames(true) reads frames as core does needs binding-base's frames
-// helpers and a core that takes engineOptions.embeddedAriaHidden.
-const FRAME_POLICY = (() => {
-  if (typeof require('@surea11y/binding-base').readFrameElement !== 'function') {
-    return 'needs a binding-base with the frames helpers';
-  }
-  try {
-    require('@surea11y/core/testing').runa11yCoreOnHtml('<p>x</p>', {
-      engineOptions: { embeddedAriaHidden: true, strictOptions: true },
-      runOnly: ['img-alt-present']
-    });
-    return false;
-  } catch {
-    return 'needs a core that takes embeddedAriaHidden';
-  }
-})();
-
 // WebdriverIO sessions are heavier to spin up than a puppeteer.launch()
 // (each starts a real chromedriver process), so -- unlike the sibling
 // Puppeteer/Playwright suites, which launch a fresh browser per test -- this
@@ -569,7 +552,7 @@ test('A11yCoreBuilder: frames(true) scans a sub-frame and keeps its findings sep
   assert.strictEqual(frameImgRule.outcome, 'fail');
 });
 
-test('A11yCoreBuilder: frames(true) reads frames as core does -- hidden, excluded, out-of-scope and empty ones left out, an aria-hidden one scanned as aria-hidden, one in a shadow root found, each under its own url', { skip: FRAME_POLICY }, async () => {
+test('A11yCoreBuilder: frames(true) reads frames as core does -- hidden, excluded, out-of-scope and empty ones left out, an aria-hidden one scanned as aria-hidden, one in a shadow root found, each under its own url', async () => {
   const inner = (body) => encodeURIComponent(`<html><body>${body}</body></html>`).replace(/'/g, '%27');
   await browser.url(
     'data:text/html,<html><body><main id="main">' +
@@ -886,7 +869,7 @@ test('A11yCoreBuilder: logger(() => {}) silences the scan-gap warnings, and logg
   assert.match(warnings[0], /^@surea11y\/webdriverio .*Nothing was scanned/);
 });
 
-test('A11yCoreBuilder: frames(true) with include() scopes the top frame and which of its frames are scanned; each scanned whole', { skip: FRAME_POLICY }, async () => {
+test('A11yCoreBuilder: frames(true) with include() scopes the top frame and which of its frames are scanned; each scanned whole', async () => {
   // The scope exists only in the top document. Passing it down would leave
   // the frame unscanned since core 1.10.0 (a selector that matches nothing
   // scans nothing), so sub-frames get no contextSelector, as
@@ -1435,24 +1418,6 @@ test('A11yCoreBuilder.conditions(): checks its list, and refuses frames(true) be
   await assert.rejects(builder.conditions([{ width: 320 }]).frames(true).analyze(), /can't be combined yet/);
 });
 
-// How .frames(true) reads inert, modal-covered and slotted frames as core
-// does needs binding-base's inheritFrameReading and a core that takes
-// engineOptions.embeddedInert.
-const FRAME_INERT = (() => {
-  if (typeof require('@surea11y/binding-base').inheritFrameReading !== 'function') {
-    return 'needs a binding-base that reads inert frames';
-  }
-  try {
-    require('@surea11y/core/testing').runa11yCoreOnHtml('<p>x</p>', {
-      engineOptions: { embeddedInert: true, strictOptions: true },
-      runOnly: ['img-alt-present']
-    });
-    return false;
-  } catch {
-    return 'needs a core that takes embeddedInert';
-  }
-})();
-
 // A frame under inert, one slotted into a component whose slot is under
 // aria-hidden, one an open modal dialog covers, and one in the dialog.
 const INERT_FRAMES_PAGE = (() => {
@@ -1482,7 +1447,7 @@ function assertInertFramesRead(results) {
   assert.strictEqual(img('covered').outcome, 'fail', 'with the dialog closed, the frame is the page people reach');
 }
 
-test('A11yCoreBuilder: frames(true) leaves out a frame behind an open modal dialog, and scans one under inert, or slotted under aria-hidden, as such', { skip: FRAME_INERT }, async () => {
+test('A11yCoreBuilder: frames(true) leaves out a frame behind an open modal dialog, and scans one under inert, or slotted under aria-hidden, as such', async () => {
   await browser.url('data:text/html,' + encodeURIComponent(INERT_FRAMES_PAGE));
   await browser.waitUntil(() => browser.execute(
     () => [...document.querySelectorAll('iframe')].every((f) => f.contentDocument && f.contentDocument.title)
